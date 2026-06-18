@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Face Sense - Real-Time Face Detection</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        dark: {
+                            950: '#08080a',
+                            900: '#0f0f12',
+                            800: '#1a1a1f',
+                            700: '#2a2a32',
+                            600: '#3a3a44',
+                        },
+                        coral: {
+                            500: '#f97066',
+                            600: '#ef4444',
+                            400: '#fb8a82',
+                        },
+                        amber: {
+                            400: '#fbbf24',
+                            500: '#f59e0b',
+                            600: '#d97706',
+                        },
+                        cream: {
+                            100: '#fefbf6',
+                            200: '#fdf6eb',
+                            300: '#f5ebe0',
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['DM Sans', 'system-ui', 'sans-serif'],
+                        display: ['Space Grotesk', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background: linear-gradient(135deg, #08080a 0%, #121218 50%, #0f0f12 100%);
+        }
+
+        .video-container {
+            background: linear-gradient(145deg, #1a1a1f 0%, #0f0f12 100%);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .video-container::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background:
+                radial-gradient(ellipse at top left, rgba(249, 112, 102, 0.03) 0%, transparent 50%),
+                radial-gradient(ellipse at bottom right, rgba(245, 158, 11, 0.03) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #f97066 0%, #ef4444 100%);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 4px 14px rgba(249, 112, 102, 0.25);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(249, 112, 102, 0.35);
+        }
+
+        .btn-secondary {
+            background: rgba(42, 42, 50, 0.6);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            transition: all 0.3s ease;
+        }
+
+        .btn-secondary:hover {
+            background: rgba(42, 42, 50, 0.8);
+            border-color: rgba(249, 112, 102, 0.3);
+        }
+
+        .stat-card {
+            background: rgba(26, 26, 31, 0.6);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .stat-card:hover {
+            border-color: rgba(249, 112, 102, 0.15);
+            transform: translateY(-2px);
+        }
+
+        .model-option {
+            transition: all 0.3s ease;
+            border: 1px solid rgba(255, 255, 255, 0.04);
+        }
+
+        .model-option:hover {
+            border-color: rgba(249, 112, 102, 0.2);
+            background: rgba(249, 112, 102, 0.03);
+        }
+
+        .model-option.active {
+            border-color: #f97066;
+            background: rgba(249, 112, 102, 0.08);
+        }
+
+        .glow-coral {
+            box-shadow: 0 0 40px rgba(249, 112, 102, 0.15);
+        }
+
+        .pulse-dot {
+            animation: pulse-ring 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+
+        @keyframes pulse-ring {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.6; transform: scale(1.1); }
+        }
+
+        .fade-in {
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .log-entry {
+            animation: slideIn 0.3s ease-out;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(-10px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .video-placeholder {
+            background:
+                linear-gradient(135deg, rgba(42, 42, 50, 0.3) 0%, rgba(26, 26, 31, 0.3) 100%),
+                repeating-linear-gradient(
+                    45deg,
+                    transparent,
+                    transparent 10px,
+                    rgba(255, 255, 255, 0.01) 10px,
+                    rgba(255, 255, 255, 0.01) 20px
+                );
+        }
+
+        .corner-accent {
+            position: absolute;
+            width: 24px;
+            height: 24px;
+            border: 2px solid rgba(249, 112, 102, 0.4);
+        }
+
+        .corner-accent.top-left {
+            top: 12px;
+            left: 12px;
+            border-right: none;
+            border-bottom: none;
+            border-top-left-radius: 8px;
+        }
+
+        .corner-accent.top-right {
+            top: 12px;
+            right: 12px;
+            border-left: none;
+            border-bottom: none;
+            border-top-right-radius: 8px;
+        }
+
+        .corner-accent.bottom-left {
+            bottom: 12px;
+            left: 12px;
+            border-right: none;
+            border-top: none;
+            border-bottom-left-radius: 8px;
+        }
+
+        .corner-accent.bottom-right {
+            bottom: 12px;
+            right: 12px;
+            border-left: none;
+            border-top: none;
+            border-bottom-right-radius: 8px;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(26, 26, 31, 0.5);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(249, 112, 102, 0.3);
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(249, 112, 102, 0.5);
+        }
+    </style>
+</head>
+<body class="min-h-screen font-sans text-cream-100 antialiased">
+    <div class="max-w-6xl mx-auto px-6 py-8">
+        <!-- Header -->
+        <header class="flex items-center justify-between mb-10">
+            <div class="flex items-center gap-4">
+                <!-- Custom Logo -->
+                <div class="relative">
+                    <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-coral-500 to-amber-500 flex items-center justify-center shadow-lg glow-coral">
+                        <svg class="w-7 h-7 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/>
+                            <circle cx="9" cy="10" r="1.5" fill="currentColor"/>
+                            <circle cx="15" cy="10" r="1.5" fill="currentColor"/>
+                            <path d="M8 15c1.5 2 6.5 2 8 0"/>
+                        </svg>
+                    </div>
+                    <div class="absolute -bottom-1 -right-1 w-4 h-4 bg-amber-500 rounded-full border-2 border-dark-950 pulse-dot"></div>
+                </div>
+                <div>
+                    <h1 class="font-display text-2xl font-bold text-white tracking-tight">Face Sense</h1>
+                    <p class="text-sm text-cream-300/60 tracking-wide">Deteksi Wajah Real-Time</p>
+                </div>
+            </div>
+
+            <!-- Status -->
+            <div class="flex items-center gap-3 px-4 py-2 rounded-full bg-dark-800/50 border border-dark-700/50 backdrop-blur-sm">
+                <div id="statusDot" class="w-2.5 h-2.5 rounded-full bg-cream-300/40"></div>
+                <span id="statusText" class="text-sm text-cream-300/70 font-medium">Offline</span>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <!-- Video Section -->
+            <section class="lg:col-span-2 space-y-6">
+                <!-- Video Container -->
+                <div class="video-container rounded-2xl border border-dark-700/30 glow-coral">
+                    <!-- Corner Accents -->
+                    <div class="corner-accent top-left"></div>
+                    <div class="corner-accent top-right"></div>
+                    <div class="corner-accent bottom-left"></div>
+                    <div class="corner-accent bottom-right"></div>
+
+                    <div class="relative aspect-video">
+                        <video id="videoElement" autoplay playsinline class="absolute inset-0 w-full h-full object-cover hidden"></video>
+                        <canvas id="canvasOverlay" class="absolute inset-0 w-full h-full"></canvas>
+
+                        <!-- Placeholder -->
+                        <div id="videoPlaceholder" class="absolute inset-0 flex flex-col items-center justify-center video-placeholder">
+                            <div class="w-20 h-20 rounded-2xl bg-dark-700/50 flex items-center justify-center mb-4 backdrop-blur-sm">
+                                <svg class="w-10 h-10 text-coral-500/60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                    <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+                                    <circle cx="12" cy="13" r="4"/>
+                                </svg>
+                            </div>
+                            <p class="text-cream-100/80 font-medium mb-1">Kamera Tidak Aktif</p>
+                            <p class="text-sm text-cream-300/50">Klik tombol di bawah untuk memulai</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Controls -->
+                <div class="flex flex-wrap items-center gap-3">
+                    <button id="btnStart" class="btn-primary px-6 py-3 rounded-xl text-white font-semibold flex items-center gap-2">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M8 5v14l11-7z"/>
+                        </svg>
+                        Mulai Kamera
+                    </button>
+
+                    <button id="btnStop" class="btn-secondary px-6 py-3 rounded-xl text-cream-100 font-medium flex items-center gap-2" disabled>
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+                            <rect x="6" y="6" width="12" height="12" rx="2"/>
+                        </svg>
+                        Berhenti
+                    </button>
+
+                    <div class="flex-1"></div>
+
+                    <button id="btnBox" class="btn-secondary px-4 py-3 rounded-xl text-cream-100/80 font-medium flex items-center gap-2 active">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="3" y="3" width="18" height="18" rx="2"/>
+                            <rect x="7" y="7" width="10" height="10" rx="1"/>
+                        </svg>
+                        <span class="hidden sm:inline">Kotak</span>
+                    </button>
+
+                    <button id="btnMode" class="btn-secondary px-4 py-3 rounded-xl text-cream-100/80 font-medium flex items-center gap-2">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="3"/>
+                            <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
+                        </svg>
+                        <span id="modeText">Client</span>
+                    </button>
+
+                    <button id="btnReset" class="btn-secondary px-4 py-3 rounded-xl text-cream-100/80 font-medium flex items-center gap-2">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                            <path d="M3 3v5h5"/>
+                        </svg>
+                    </button>
+                </div>
+            </section>
+
+            <!-- Sidebar -->
+            <aside class="space-y-6">
+                <!-- Stats Grid -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="stat-card rounded-xl p-5">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-10 h-10 rounded-lg bg-coral-500/10 flex items-center justify-center">
+                                <svg class="w-5 h-5 text-coral-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <circle cx="12" cy="8" r="5"/>
+                                    <path d="M3 21v-2a7 7 0 0 1 7-7h4a7 7 0 0 1 7 7v2"/>
+                                </svg>
+                            </div>
+                        </div>
+                        <div id="statFaces" class="font-display text-3xl font-bold text-white mb-1">0</div>
+                        <div class="text-sm text-cream-300/50">Wajah</div>
+                    </div>
+
+                    <div class="stat-card rounded-xl p-5">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-10 h-10 rounded-lg bg-amber-500/10 flex items-center justify-center">
+                                <svg class="w-5 h-5 text-amber-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+                                </svg>
+                            </div>
+                        </div>
+                        <div id="statFPS" class="font-display text-3xl font-bold text-white mb-1">0</div>
+                        <div class="text-sm text-cream-300/50">FPS</div>
+                    </div>
+
+                    <div class="stat-card rounded-xl p-5">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-10 h-10 rounded-lg bg-emerald-500/10 flex items-center justify-center">
+                                <svg class="w-5 h-5 text-emerald-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <circle cx="12" cy="12" r="10"/>
+                                    <polyline points="12 6 12 12 16 14"/>
+                                </svg>
+                            </div>
+                        </div>
+                        <div id="statTime" class="font-display text-3xl font-bold text-white mb-1">0<span class="text-lg text-cream-300/40">ms</span></div>
+                        <div class="text-sm text-cream-300/50">Proses</div>
+                    </div>
+
+                    <div class="stat-card rounded-xl p-5">
+                        <div class="flex items-center gap-3 mb-3">
+                            <div class="w-10 h-10 rounded-lg bg-violet-500/10 flex items-center justify-center">
+                                <svg class="w-5 h-5 text-violet-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M3 3v18h18"/>
+                                    <path d="M18 17V9"/>
+                                    <path d="M13 17V5"/>
+                                    <path d="M8 17v-3"/>
+                                </svg>
+                            </div>
+                        </div>
+                        <div id="statSession" class="font-display text-3xl font-bold text-white mb-1">0</div>
+                        <div class="text-sm text-cream-300/50">Total</div>
+                    </div>
+                </div>
+
+                <!-- Model Selector -->
+                <div class="stat-card rounded-xl p-5">
+                    <h3 class="font-display font-semibold text-white mb-4 flex items-center gap-2">
+                        <svg class="w-5 h-5 text-coral-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+                            <path d="M2 17l10 5 10-5"/>
+                            <path d="M2 12l10 5 10-5"/>
+                        </svg>
+                        Model Deteksi
+                    </h3>
+
+                    <div class="space-y-2">
+                        <label class="model-option active flex items-center gap-3 p-3 rounded-lg cursor-pointer" data-model="client">
+                            <input type="radio" name="model" value="client" checked class="hidden">
+                            <div class="w-4 h-4 rounded-full border-2 border-dark-600 relative">
+                                <div class="absolute inset-1 rounded-full bg-coral-500 scale-0 transition-transform model-option.active"></div>
+                            </div>
+                            <div class="flex-1">
+                                <div class="font-medium text-cream-100 text-sm">Client-Side</div>
+                                <div class="text-xs text-cream-300/40">face-api.js • Tanpa server</div>
+                            </div>
+                        </label>
+
+                        <label class="model-option flex items-center gap-3 p-3 rounded-lg cursor-pointer" data-model="server-yolov8">
+                            <input type="radio" name="model" value="server-yolov8" class="hidden">
+                            <div class="w-4 h-4 rounded-full border-2 border-dark-600 relative"></div>
+                            <div class="flex-1">
+                                <div class="font-medium text-cream-100 text-sm flex items-center gap-2">
+                                    YOLOv8-face
+                                    <span class="px-1.5 py-0.5 text-[10px] bg-amber-500/20 text-amber-400 rounded">Fast</span>
+                                </div>
+                                <div class="text-xs text-cream-300/40">derronqi/yolov8-face</div>
+                            </div>
+                        </label>
+
+                        <label class="model-option flex items-center gap-3 p-3 rounded-lg cursor-pointer" data-model="server-retinaface">
+                            <input type="radio" name="model" value="server-retinaface" class="hidden">
+                            <div class="w-4 h-4 rounded-full border-2 border-dark-600 relative"></div>
+                            <div class="flex-1">
+                                <div class="font-medium text-cream-100 text-sm flex items-center gap-2">
+                                    RetinaFace
+                                    <span class="px-1.5 py-0.5 text-[10px] bg-emerald-500/20 text-emerald-400 rounded">Accurate</span>
+                                </div>
+                                <div class="text-xs text-cream-300/40">biubug6/Pytorch_Retinaface</div>
+                            </div>
+                        </label>
+
+                        <label class="model-option flex items-center gap-3 p-3 rounded-lg cursor-pointer" data-model="server-mtcnn">
+                            <input type="radio" name="model" value="server-mtcnn" class="hidden">
+                            <div class="w-4 h-4 rounded-full border-2 border-dark-600 relative"></div>
+                            <div class="flex-1">
+                                <div class="font-medium text-cream-100 text-sm flex items-center gap-2">
+                                    MTCNN
+                                    <span class="px-1.5 py-0.5 text-[10px] bg-violet-500/20 text-violet-400 rounded">Robust</span>
+                                </div>
+                                <div class="text-xs text-cream-300/40">timesler/facenet-pytorch</div>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Detection Log -->
+                <div class="stat-card rounded-xl p-5">
+                    <h3 class="font-display font-semibold text-white mb-4 flex items-center gap-2">
+                        <svg class="w-5 h-5 text-amber-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                            <polyline points="14 2 14 8 20 8"/>
+                            <line x1="16" y1="13" x2="8" y2="13"/>
+                            <line x1="16" y1="17" x2="8" y2="17"/>
+                        </svg>
+                        Log
+                    </h3>
+
+                    <div id="logContainer" class="space-y-2 max-h-40 overflow-y-auto pr-2">
+                        <div class="text-center py-4 text-cream-300/40 text-sm">
+                            Menunggu aktivitas...
+                        </div>
+                    </div>
+                </div>
+            </aside>
+        </main>
+
+        <!-- Footer -->
+        <footer class="mt-12 pt-6 border-t border-dark-700/30 flex items-center justify-between text-sm text-cream-300/40">
+            <span>Face Sense API v1.1</span>
+            <span class="px-3 py-1 bg-dark-800/50 rounded-full border border-dark-700/30 font-mono text-xs">v1.1.0</span>
+        </footer>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/dist/face-api.js"></script>
+    <script>
+        class FaceDetectionApp {
+            constructor() {
+                // Elements
+                this.video = document.getElementById('videoElement');
+                this.canvasOverlay = document.getElementById('canvasOverlay');
+                this.ctx = this.canvasOverlay.getContext('2d');
+                this.placeholder = document.getElementById('videoPlaceholder');
+
+                // Buttons
+                this.btnStart = document.getElementById('btnStart');
+                this.btnStop = document.getElementById('btnStop');
+                this.btnBox = document.getElementById('btnBox');
+                this.btnMode = document.getElementById('btnMode');
+                this.btnReset = document.getElementById('btnReset');
+
+                // Stats
+                this.statFaces = document.getElementById('statFaces');
+                this.statFPS = document.getElementById('statFPS');
+                this.statTime = document.getElementById('statTime');
+                this.statSession = document.getElementById('statSession');
+                this.logContainer = document.getElementById('logContainer');
+
+                // Status
+                this.statusDot = document.getElementById('statusDot');
+                this.statusText = document.getElementById('statusText');
+                this.modeText = document.getElementById('modeText');
+
+                // State
+                this.stream = null;
+                this.isRunning = false;
+                this.showBoxes = true;
+                this.selectedModel = 'client';
+                this.animationId = null;
+                this.modelsLoaded = false;
+
+                // Stats tracking
+                this.fps = 0;
+                this.frameCount = 0;
+                this.lastFpsUpdate = performance.now();
+                this.totalFacesDetected = 0;
+
+                // API URL - use environment variable if available, otherwise localhost
+                // window.API_URL is set by Render (without /api suffix)
+                const baseUrl = window.API_URL || 'http://localhost:5000';
+                this.apiUrl = baseUrl + '/api';
+
+                this.init();
+            }
+
+            init() {
+                // Button events
+                this.btnStart.addEventListener('click', () => this.startCamera());
+                this.btnStop.addEventListener('click', () => this.stopCamera());
+                this.btnBox.addEventListener('click', () => this.toggleBoxes());
+                this.btnMode.addEventListener('click', () => this.toggleMode());
+                this.btnReset.addEventListener('click', () => this.resetStats());
+
+                // Model selection
+                document.querySelectorAll('.model-option').forEach(option => {
+                    option.addEventListener('click', () => {
+                        document.querySelectorAll('.model-option').forEach(o => o.classList.remove('active'));
+                        option.classList.add('active');
+                        const radio = option.querySelector('input');
+                        radio.checked = true;
+                        this.selectedModel = option.dataset.model;
+                        this.updateModeButton();
+                    });
+                });
+
+                // Load models
+                this.loadModels();
+            }
+
+            async loadModels() {
+                try {
+                    this.setStatus('processing', 'Loading...');
+                    await faceapi.nets.tinyFaceDetector.loadFromUri('https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/model/');
+                    this.modelsLoaded = true;
+                    this.setStatus('ready', 'Ready');
+                    console.log('[Face Sense] Models loaded');
+                } catch (error) {
+                    console.warn('[Face Sense] Model loading error:', error);
+                    this.setStatus('limited', 'Limited mode');
+                }
+            }
+
+            async startCamera() {
+                try {
+                    this.stream = await navigator.mediaDevices.getUserMedia({
+                        video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
+                        audio: false
+                    });
+
+                    this.video.srcObject = this.stream;
+                    this.video.classList.remove('hidden');
+                    this.placeholder.classList.add('hidden');
+
+                    this.btnStart.disabled = true;
+                    this.btnStop.disabled = false;
+                    this.isRunning = true;
+
+                    this.setStatus('active', 'Active');
+                    this.updateCanvasSize();
+
+                    this.video.onloadedmetadata = () => {
+                        this.video.play();
+                        this.startDetection();
+                    };
+
+                } catch (error) {
+                    console.error('[Face Sense] Camera error:', error);
+                    this.setStatus('error', 'Akses ditolak');
+                    alert('Tidak dapat mengakses kamera. Pastikan izin kamera diberikan.');
+                }
+            }
+
+            stopCamera() {
+                if (this.stream) {
+                    this.stream.getTracks().forEach(track => track.stop());
+                }
+
+                this.video.srcObject = null;
+                this.video.classList.add('hidden');
+                this.placeholder.classList.remove('hidden');
+
+                if (this.animationId) {
+                    cancelAnimationFrame(this.animationId);
+                    this.animationId = null;
+                }
+
+                this.isRunning = false;
+                this.btnStart.disabled = false;
+                this.btnStop.disabled = true;
+                this.setStatus('ready', 'Stopped');
+            }
+
+            updateCanvasSize() {
+                const rect = this.canvasOverlay.parentElement.getBoundingClientRect();
+                this.canvasOverlay.width = rect.width;
+                this.canvasOverlay.height = rect.height;
+            }
+
+            toggleBoxes() {
+                this.showBoxes = !this.showBoxes;
+                this.btnBox.classList.toggle('bg-coral-500/20', this.showBoxes);
+                this.btnBox.classList.toggle('border-coral-500', this.showBoxes);
+            }
+
+            toggleMode() {
+                const models = ['client', 'server-yolov8', 'server-retinaface', 'server-mtcnn'];
+                const currentIndex = models.indexOf(this.selectedModel);
+                const nextIndex = (currentIndex + 1) % models.length;
+                this.selectedModel = models[nextIndex];
+
+                // Update UI
+                document.querySelectorAll('.model-option').forEach(opt => {
+                    opt.classList.toggle('active', opt.dataset.model === this.selectedModel);
+                    const radio = opt.querySelector('input');
+                    radio.checked = opt.dataset.model === this.selectedModel;
+                });
+
+                this.updateModeButton();
+            }
+
+            updateModeButton() {
+                const methodMap = {
+                    'client': 'Client',
+                    'server-yolov8': 'YOLOv8',
+                    'server-retinaface': 'RetinaFace',
+                    'server-mtcnn': 'MTCNN'
+                };
+                this.modeText.textContent = methodMap[this.selectedModel] || 'Client';
+            }
+
+            resetStats() {
+                this.totalFacesDetected = 0;
+                this.statSession.textContent = '0';
+                this.logContainer.innerHTML = '<div class="text-center py-4 text-cream-300/40 text-sm">Stats direset</div>';
+            }
+
+            setStatus(status, text) {
+                const statusColors = {
+                    'ready': 'bg-amber-500',
+                    'processing': 'bg-amber-500 animate-pulse',
+                    'active': 'bg-emerald-500',
+                    'error': 'bg-red-500',
+                    'limited': 'bg-yellow-500',
+                    'offline': 'bg-cream-300/40'
+                };
+
+                this.statusDot.className = 'w-2.5 h-2.5 rounded-full ' + (statusColors[status] || 'bg-cream-300/40');
+                if (status === 'active') {
+                    this.statusDot.classList.add('pulse-dot');
+                }
+                this.statusText.textContent = text;
+            }
+
+            async startDetection() {
+                const detect = async () => {
+                    if (!this.isRunning) return;
+
+                    const startTime = performance.now();
+
+                    try {
+                        let detections = [];
+
+                        if (this.selectedModel === 'client') {
+                            detections = await this.detectClientSide();
+                        } else {
+                            detections = await this.detectViaAPI(this.selectedModel);
+                        }
+
+                        this.drawOverlay(detections);
+                        this.updateStats(detections.length, startTime);
+
+                        this.frameCount++;
+                        const now = performance.now();
+                        if (now - this.lastFpsUpdate >= 1000) {
+                            this.fps = this.frameCount;
+                            this.frameCount = 0;
+                            this.lastFpsUpdate = now;
+                            this.statFPS.textContent = this.fps;
+                        }
+
+                    } catch (error) {
+                        console.error('[Face Sense] Detection error:', error);
+                    }
+
+                    this.animationId = requestAnimationFrame(detect);
+                };
+
+                detect();
+            }
+
+            async detectClientSide() {
+                if (!this.modelsLoaded) return [];
+
+                const options = new faceapi.TinyFaceDetectorOptions({
+                    inputSize: 416,
+                    scoreThreshold: 0.5
+                });
+
+                const detections = await faceapi.detectAllFaces(this.video, options);
+
+                return detections.map(d => ({
+                    x: d.box.x,
+                    y: d.box.y,
+                    width: d.box.width,
+                    height: d.box.height,
+                    confidence: d.score || 0.9,
+                    _fromClient: true
+                }));
+            }
+
+            async detectViaAPI(model) {
+                try {
+                    const tempCanvas = document.createElement('canvas');
+                    tempCanvas.width = this.video.videoWidth;
+                    tempCanvas.height = this.video.videoHeight;
+                    const tempCtx = tempCanvas.getContext('2d');
+                    tempCtx.drawImage(this.video, 0, 0);
+
+                    const imageData = tempCanvas.toDataURL('image/jpeg', 0.8);
+
+                    const methodMap = {
+                        'server-yolov8': 'yolov8',
+                        'server-retinaface': 'retinaface',
+                        'server-mtcnn': 'mtcnn'
+                    };
+                    const method = methodMap[model] || 'yolov8';
+
+                    const response = await fetch(this.apiUrl + '/detect', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ image: imageData, model: method })
+                    });
+
+                    if (!response.ok) throw new Error('API error');
+
+                    const result = await response.json();
+
+                    const displayWidth = this.canvasOverlay.width;
+                    const displayHeight = this.canvasOverlay.height;
+                    const scaleX = displayWidth / tempCanvas.width;
+                    const scaleY = displayHeight / tempCanvas.height;
+
+                    return result.faces.map(f => ({
+                        x: f.x * scaleX,
+                        y: f.y * scaleY,
+                        width: f.width * scaleX,
+                        height: f.height * scaleY,
+                        confidence: f.confidence
+                    }));
+
+                } catch (error) {
+                    console.warn('[Face Sense] API error, falling back to client mode');
+                    return this.detectClientSide();
+                }
+            }
+
+            drawOverlay(detections) {
+                this.ctx.clearRect(0, 0, this.canvasOverlay.width, this.canvasOverlay.height);
+
+                if (!this.showBoxes) return;
+
+                const isClientDetection = detections.length > 0 && detections[0]._fromClient;
+
+                detections.forEach((face, index) => {
+                    let x, y, w, h;
+                    if (isClientDetection) {
+                        const scaleX = this.canvasOverlay.width / this.video.videoWidth;
+                        const scaleY = this.canvasOverlay.height / this.video.videoHeight;
+                        x = face.x * scaleX;
+                        y = face.y * scaleY;
+                        w = face.width * scaleX;
+                        h = face.height * scaleY;
+                    } else {
+                        x = face.x;
+                        y = face.y;
+                        w = face.width;
+                        h = face.height;
+                    }
+
+                    // Color palette
+                    const colors = [
+                        { stroke: '#f97066', glow: 'rgba(249, 112, 102, 0.4)' },
+                        { stroke: '#fbbf24', glow: 'rgba(251, 191, 36, 0.4)' },
+                        { stroke: '#34d399', glow: 'rgba(52, 211, 153, 0.4)' },
+                        { stroke: '#a78bfa', glow: 'rgba(167, 139, 250, 0.4)' }
+                    ];
+                    const color = colors[index % colors.length];
+
+                    // Glow effect
+                    this.ctx.shadowColor = color.glow;
+                    this.ctx.shadowBlur = 20;
+                    this.ctx.strokeStyle = color.stroke;
+                    this.ctx.lineWidth = 3;
+                    this.ctx.strokeRect(x, y, w, h);
+
+                    // Corner accents
+                    this.ctx.shadowBlur = 0;
+                    const cornerSize = 12;
+                    this.ctx.lineWidth = 2;
+
+                    // Top-left
+                    this.ctx.beginPath();
+                    this.ctx.moveTo(x, y + cornerSize);
+                    this.ctx.lineTo(x, y);
+                    this.ctx.lineTo(x + cornerSize, y);
+                    this.ctx.stroke();
+
+                    // Top-right
+                    this.ctx.beginPath();
+                    this.ctx.moveTo(x + w - cornerSize, y);
+                    this.ctx.lineTo(x + w, y);
+                    this.ctx.lineTo(x + w, y + cornerSize);
+                    this.ctx.stroke();
+
+                    // Bottom-left
+                    this.ctx.beginPath();
+                    this.ctx.moveTo(x, y + h - cornerSize);
+                    this.ctx.lineTo(x, y + h);
+                    this.ctx.lineTo(x + cornerSize, y + h);
+                    this.ctx.stroke();
+
+                    // Bottom-right
+                    this.ctx.beginPath();
+                    this.ctx.moveTo(x + w - cornerSize, y + h);
+                    this.ctx.lineTo(x + w, y + h);
+                    this.ctx.lineTo(x + w, y + h - cornerSize);
+                    this.ctx.stroke();
+
+                    // Label
+                    const label = Math.round(face.confidence * 100) + '%';
+                    const labelX = x + 8;
+                    const labelY = y - 8;
+                    const labelWidth = 52;
+                    const labelHeight = 24;
+
+                    this.ctx.fillStyle = color.stroke;
+                    this.ctx.beginPath();
+                    this.ctx.roundRect(labelX, labelY, labelWidth, labelHeight, 6);
+                    this.ctx.fill();
+
+                    this.ctx.fillStyle = '#0f0f12';
+                    this.ctx.font = 'bold 12px "JetBrains Mono", monospace';
+                    this.ctx.textAlign = 'center';
+                    this.ctx.textBaseline = 'middle';
+                    this.ctx.fillText(label, labelX + labelWidth / 2, labelY + labelHeight / 2);
+                });
+            }
+
+            updateStats(count, startTime) {
+                const processTime = Math.round(performance.now() - startTime);
+
+                this.statFaces.textContent = count;
+                this.statTime.innerHTML = processTime + '<span class="text-lg text-cream-300/40">ms</span>';
+                this.statSession.textContent = this.totalFacesDetected;
+
+                if (count > 0) {
+                    this.totalFacesDetected += count;
+                    this.addLogEntry(count, processTime);
+                }
+            }
+
+            addLogEntry(count, timeMs) {
+                const now = new Date();
+                const time = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+                // Remove placeholder if exists
+                if (this.logContainer.querySelector('.text-center')) {
+                    this.logContainer.innerHTML = '';
+                }
+
+                const entry = document.createElement('div');
+                entry.className = 'log-entry flex items-center justify-between py-2 px-3 rounded-lg bg-dark-800/30 text-sm';
+                entry.innerHTML = `
+                    <span class="text-cream-300/50 font-mono">${time}</span>
+                    <span class="text-coral-400 font-semibold">+${count} wajah</span>
+                    <span class="text-amber-500/70 font-mono">${timeMs}ms</span>
+                `;
+
+                this.logContainer.insertBefore(entry, this.logContainer.firstChild);
+
+                while (this.logContainer.children.length > 8) {
+                    this.logContainer.removeChild(this.logContainer.lastChild);
+                }
+            }
+        }
+
+        // Initialize
+        const app = new FaceDetectionApp();
+
+        // Style fixes for active states
+        document.getElementById('btnBox').classList.add('bg-coral-500/20', 'border-coral-500');
+    </script>
+</body>
+</html>

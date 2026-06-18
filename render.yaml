@@ -1,0 +1,42 @@
+# Render Blueprint Specification
+# https://render.com/docs/blueprint-spec
+
+services:
+  # Backend API Service
+  - type: web
+    name: face-sense-api
+    runtime: python
+    region: singapore
+    plan: free
+    branch: main
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11"
+      - key: PORT
+        value: "5000"
+    autoDeploy: true
+
+  # Frontend Static Site
+  - type: web
+    name: face-sense
+    region: singapore
+    plan: free
+    branch: main
+    rootDir: frontend
+    buildCommand: ""
+    staticPublishPath: "."
+    headers:
+      - path: "/*"
+        name: "Cache-Control"
+        value: "public, max-age=0, must-revalidate"
+    envVars:
+      - key: API_URL
+        fromService:
+          type: web
+          name: face-sense-api
+          envVarKey: RENDER_EXTERNAL_URL
+        suffix: ""
+    autoDeploy: true

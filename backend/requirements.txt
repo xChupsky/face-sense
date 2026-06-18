@@ -1,0 +1,16 @@
+# Face Sense Backend - Production Requirements
+# Lightweight dependencies for Render deployment
+
+flask==3.0.0
+flask-cors==4.0.0
+opencv-python-headless==4.10.0.84
+numpy>=1.26.0,<2.0.0
+Pillow>=10.0.0,<11.0.0
+
+# YOLOv8-face (ONNX Runtime) - Primary detector
+onnxruntime>=1.16.0
+
+# Optional: For MTCNN/RetinaFace (comment out to reduce size)
+# facenet-pytorch>=2.5.2
+# torch>=2.0.0
+# torchvision>=0.15.0
